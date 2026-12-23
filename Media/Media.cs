@@ -67,7 +67,7 @@ public static class VideoTools
     }
     public static async Task<string> Remux(string path,string name,int skip,int count){
         var dir=Path.GetDirectoryName(path)!;
-        string temp=path+".working.mp4";
+        string temp=Path.Combine(dir,$"Vataga-{Guid.NewGuid():N}.working.mp4");
         var args=new List<string>{"-nostdin","-n","-i",path};
         if(skip>0)args.AddRange(["-ss",skip.ToString()]);
         args.AddRange(["-t",count.ToString(),"-map","0:v:0","-map","0:a?","-c","copy","-shortest","-avoid_negative_ts","make_zero","-movflags","+faststart",temp]);
@@ -107,6 +107,12 @@ public sealed class Film(int before)
     DateTimeOffset first;
     public byte[] Header {get;set;}=[];
     public int Buffered {get{lock(gate)return ring.Count;}}
+    public async Task CopyBuffer(Stream destination){
+        byte[][] blocks;
+        lock(gate)blocks=ring.Select(x=>x.bytes).ToArray();
+        await destination.WriteAsync(Header);
+        foreach(var block in blocks)await destination.WriteAsync(block);
+    }
     public DateTimeOffset Through {get;private set;}
     public void Begin(string root,DateTimeOffset start){
         lock(gate){

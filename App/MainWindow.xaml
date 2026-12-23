@@ -30,9 +30,10 @@
       </Canvas></Viewbox>
       <TextBlock Name="Intro" FontSize="19" FontWeight="SemiBold" TextAlignment="Center" Text="Откройте Vataga.terminal"/>
       <TextBlock Name="Tip" HorizontalAlignment="Center" TextAlignment="Center" MaxWidth="390" Margin="14,8" TextWrapping="Wrap" Style="{StaticResource Hint}" Text="После запуска выберите окно терминала справа"/>
-      <Button x:Name="Probe" Content="Проверить окно" HorizontalAlignment="Center" Margin="0,9,0,0" Click="PreviewOnce"/>
+      <Button x:Name="Probe" Content="Живой просмотр" HorizontalAlignment="Center" Margin="0,9,0,0" Click="PreviewOnce"/>
      </StackPanel>
      <Image x:Name="Preview" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/>
+     <Button x:Name="EndPreview" Content="Закрыть просмотр" VerticalAlignment="Top" HorizontalAlignment="Right" Margin="8" Visibility="Collapsed" Click="HidePreview"/>
      <Border Name="SourceTag" Background="#C4111217" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="12" Padding="9,4" CornerRadius="5" Visibility="Collapsed"><TextBlock x:Name="TagText" FontSize="12"/></Border>
     </Grid>
    </Border>

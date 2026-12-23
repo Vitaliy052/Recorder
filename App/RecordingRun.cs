@@ -8,7 +8,7 @@ public sealed class RecordingRun
     readonly Tailer? logs;
     readonly Action<Task<string>,string> save;
     readonly HashSet<string> symbols=[];
-    bool first=true, schemaSeen;
+    bool schemaSeen;
     readonly DateTimeOffset origin=DateTimeOffset.UtcNow;
     TimeSpan offset;
     readonly Stopwatch clock=Stopwatch.StartNew();
@@ -54,19 +54,17 @@ public sealed class RecordingRun
             Warning="Системное время изменилось. Проверьте начало и конец записи.";
         }
         if(logs!=null){
-            var batch=logs.Poll();
+            bool recording=State.Recording;
+            var batch=logs.PollLive(State,now);
             if(batch.Count!=0)schemaSeen=true;
-            if(first){
-                State.Restore(batch,now);
-                if(State.Recording)Warning="Позиция была открыта ранее. Запись начата с доступного кадра.";
-                first=false;
-            }else foreach(var trade in batch){
+            if(!recording && State.Recording)Warning="Позиция была открыта ранее. Запись начата с доступного кадра.";
+            foreach(var pos in State.Positions)symbols.Add(pos.Symbol);
+            foreach(var trade in batch){
                 var mapped=trade with {Time=trade.Time+offset};
                 if((now-mapped.Time).TotalSeconds>5)Warning="Журнал запаздывает. Начало ролика может быть неполным.";
                 State.Update(mapped);
                 if(State.Recording && trade.Quantity!=0)symbols.Add(trade.Symbol);
             }
-            foreach(var pos in State.Positions)symbols.Add(pos.Symbol);
             if(logs.Uncertain||State.Uncertain)Warning="Состояние позиций не подтверждено. Проверьте завершение записи.";
             if(!logs.Available)Warning="Журнал Vataga пока недоступен. Ручная запись работает.";
         }

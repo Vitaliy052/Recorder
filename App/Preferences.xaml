@@ -65,7 +65,8 @@
        </UniformGrid>
        <TextBlock Text="От 0 до 51. Чем меньше число, тем точнее изображение и обычно больше файл." Foreground="#BCBDCA" TextWrapping="Wrap" Margin="0,6,0,18"/>
        <CheckBox x:Name="Pointer" Content="Показывать курсор"/>
-       <TextBlock Text="Формат файла    MP4  ·  H.264" Margin="0,18"/>
+       <CheckBox x:Name="FullColor" Content="Чёткие цветные цифры · 4:4:4" Margin="0,10,0,0" ToolTip="Больше нагрузка и размер файла. Поддерживают не все проигрыватели."/>
+       <TextBlock Text="Формат файла    MP4  ·  H.264" Margin="0,10"/>
       </StackPanel>
       <Border Grid.Column="1" BorderThickness="1,0,0,0" BorderBrush="#41414E" Padding="20,0,0,0">
        <StackPanel>

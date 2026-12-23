@@ -3,7 +3,7 @@ namespace Recorder;
 public partial class Preferences : Window
 {
     readonly Func<Profile,string,Task<string>> test;
-    static readonly Profile[] presets = [new(30,24,true), new(30,21), new(60,18)];
+    static readonly Profile[] presets = [new(30,24,true), new(30,21), new(60,12)];
     string? clip;
     public Settings Result { get; private set; }
     public string TestInfo { get; set; } = "";
@@ -18,6 +18,7 @@ public partial class Preferences : Window
         SetQuality(initial.Video);
         Encoder.SelectedIndex = initial.Video.Software ? 1 : 0;
         Pointer.IsChecked = initial.Video.Cursor;
+        FullColor.IsChecked=initial.Video.FullColor;
         Sound.IsChecked = initial.Video.Sound;
         Folder.Text = initial.Folder;
         Ask.IsChecked = initial.Prompt;
@@ -78,7 +79,7 @@ public partial class Preferences : Window
         if (!int.TryParse(Quality.Text,out int qp) || qp is <0 or >51)
             throw new ArgumentException("Введите целое число от 0 до 51 в поле качества видео.");
         return new Profile(Frames.SelectedIndex == 1 ? 60 : 30,qp,Resolution.SelectedIndex == 1,
-            Encoder.SelectedIndex == 1,Sound.IsChecked == true,Pointer.IsChecked == true);
+            Encoder.SelectedIndex == 1,Sound.IsChecked == true,Pointer.IsChecked == true,FullColor.IsChecked==true);
     }
 
     static async Task<BitmapSource> ExtractFrame(string path)

@@ -98,4 +98,18 @@ public partial class NameDialog : Window
             DialogResult = true;
         } catch (Exception ex) { Error(ex); }
     }
+
+    void Recycle(object sender,RoutedEventArgs e)
+    {
+        if(MessageBox.Show(this,$"Переместить видео «{Path.GetFileName(FilePath)}» в корзину?",
+            "Удаление записи",MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
+        try {
+            if(!File.Exists(FilePath)) throw new IOException("Файл уже перемещён.");
+            Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(FilePath,
+                Microsoft.VisualBasic.FileIO.UIOption.AllDialogs,
+                Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin,
+                Microsoft.VisualBasic.FileIO.UICancelOption.ThrowException);
+            DialogResult=true;
+        } catch(OperationCanceledException){} catch(Exception ex){Error(ex);}
+    }
 }

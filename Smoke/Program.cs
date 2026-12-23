@@ -6,9 +6,42 @@ using System.Windows.Media;
 using System.Windows.Controls;
 
 static class Program{
+ [System.Runtime.InteropServices.DllImport("user32.dll")] static extern int GetWindowThreadProcessId(nint hwnd,out int pid);
  [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool SetWindowPos(nint h,nint after,int x,int y,int w,int height,uint flags);
  [STAThread] static int Main(string[] args){
     try{
+        if(args.Contains("check-live")){
+            var handle=nint.Parse(args[1]);
+            GetWindowThreadProcessId(handle,out int id);
+            if(System.Diagnostics.Process.GetProcessById(id).ProcessName!="Vataga.terminal")return 2;
+            VideoTools.DirectoryPath=Path.GetFullPath(".tools/ffmpeg-7.1-essentials_build/bin");
+            var recording=new Film(45);
+            var live=new Capture(handle,id,new Profile(30,10,false,false,true,false,true),recording);
+            int seen=0,changed=0;
+            byte[]? last=null;
+            live.Preview=(b,w,h)=>{
+              if(last!=null&&!b.AsSpan().SequenceEqual(last))changed++;
+              last??=new byte[b.Length]; b.CopyTo(last,0);seen++;
+            };
+            using var timeout=new CancellationTokenSource(32500);
+            var pump=live.Run(timeout.Token);
+            for(int i=0;i<10;i++){
+                Thread.Sleep(3000);
+                Console.WriteLine($"{live.Width}x{live.Height} previews={seen}, changed={changed}, fresh={live.Fresh}, missed={live.Missed}, frozen={live.StaticPicture}");
+            }
+            pump.GetAwaiter().GetResult();
+            var info=VideoTools.Info("ffmpeg","-i","pipe:0","-an","-vf","fps=2,scale=360:-2","-f","framemd5","pipe:1");
+            info.RedirectStandardInput=true;
+            using var decoder=System.Diagnostics.Process.Start(info)!;
+            var stdout=decoder.StandardOutput.ReadToEndAsync();
+            var stderr=decoder.StandardError.ReadToEndAsync();
+            recording.CopyBuffer(decoder.StandardInput.BaseStream).GetAwaiter().GetResult();
+            decoder.StandardInput.Close();
+            decoder.WaitForExit();
+            var hashes=stdout.Result.Split('\n').Where(s=>s.StartsWith("0,")).Select(s=>s.Split(',').Last()).ToArray();
+            Console.WriteLine($"Decoded samples {hashes.Length}, unique {hashes.Distinct().Count()}, last 10s unique {hashes.TakeLast(20).Distinct().Count()}, audio {live.AudioActive}");
+            return changed>10 && hashes.Length>=50 && hashes.TakeLast(20).Distinct().Count()>5 ?0:1;
+        }
         RenderOptions.ProcessRenderMode=RenderMode.SoftwareOnly;
         var app=new Application();
         var label=new TextBlock{Foreground=Brushes.White,FontSize=22,Margin=new Thickness(25),Text="Тест захвата окна"};

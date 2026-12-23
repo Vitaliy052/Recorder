@@ -46,7 +46,9 @@ public sealed class Session(int before = 10, int after = 10)
 
     public void Restore(IEnumerable<Trade> history, DateTimeOffset now)
     {
-        foreach (var t in history.OrderBy(t => t.Time)) Apply(t);
+        bool changed = false;
+        foreach (var t in history.OrderBy(t => t.Time)) changed |= Apply(t);
+        if (!changed) return;
         if (open.Count != 0)
         {
             Deadline = null;
@@ -137,8 +139,24 @@ public sealed class Session(int before = 10, int after = 10)
     }
 }
 
-public sealed class Tailer(int processId, DateTimeOffset processStart, string? directory = null) : IDisposable
+public sealed class Tailer(int processId, DateTimeOffset processStart, string? directory = null,
+    DateTimeOffset? started = null) : IDisposable
 {
+    readonly DateTimeOffset boundary = started ?? DateTimeOffset.UtcNow;
+
+    // Even a newly accessible log or a line completed later can contain startup history.
+    public List<Trade> PollLive(Session session, DateTimeOffset now)
+    {
+        var batch = Poll();
+        int history = 0;
+        while (history < batch.Count && batch[history].Time < boundary) history++;
+        if (history > 0)
+        {
+            session.Restore(batch.Take(history), now);
+            batch.RemoveRange(0, history);
+        }
+        return batch;
+    }
     readonly string root = directory ?? Path.Combine(Environment.GetFolderPath(
         Environment.SpecialFolder.ApplicationData),"Vataga","Vataga.terminal","Logs");
     readonly Dictionary<string,Cursor> files = [];

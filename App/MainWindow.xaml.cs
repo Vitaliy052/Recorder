@@ -23,10 +23,10 @@ public partial class MainWindow:Window
         Loaded+=Initialize;
         Closing+=(_,e)=>{
             if(testMode||quitting)return;
-            e.Cancel=true;Hide();
+            e.Cancel=true;StopPreview();Hide();
             Balloon("Приложение в трее","Для полного выхода нажмите правой кнопкой на значок и выберите «Выход».");
         };
-        StateChanged+=(_,_)=>{if(WindowState==WindowState.Minimized&&!testMode)Hide();};
+        StateChanged+=(_,_)=>{if(WindowState==WindowState.Minimized&&!testMode){StopPreview();Hide();}};
     }
     async void Initialize(object sender,RoutedEventArgs args){
         if(testMode){await SelfTest();return;}
@@ -77,7 +77,7 @@ public partial class MainWindow:Window
     void Persist(){try{config.Save();}catch(Exception ex){Warn(ex.Message);}}
     async Task Quit(){
         if(quitting||busy||testing||modal){Reveal();return;}
-        quitting=true;timer.Stop();
+        quitting=true;timer.Stop();StopPreview();
         await End();
         await Task.WhenAll(jobs.ToArray());
         keys?.Dispose();tray.Visible=false;tray.Dispose();show.Dispose();
@@ -93,7 +93,7 @@ public partial class MainWindow:Window
     }
     void Rescan(object sender,RoutedEventArgs e){Scan();Refresh();}
     void SourceChanged(object sender,SelectionChangedEventArgs e){
-        Preview.Source=null;
+        StopPreview();
         if(ready&&config.Automatic&&run==null&&!busy&&!testing){
             config=config with{Automatic=false};
             Warn("Проверьте выбранное окно и включите автозапись.");
@@ -111,7 +111,7 @@ public partial class MainWindow:Window
         if(Target is not {} target){Warn("Сначала выберите окно Vataga.terminal.");return;}
         try{
             if(!config.Video.Software&&!nvenc)throw new IOException("В настройках выберите программный кодировщик.");
-            CheckFolder(config.Folder);
+            StopPreview();CheckFolder(config.Folder);
             lastWarning=null;reminded=false;pictureAlert=false;
             run=new RecordingRun(target,config,SaveJob,ShowFrame);
             run.Poll();
@@ -124,7 +124,7 @@ public partial class MainWindow:Window
         var image=BitmapSource.Create(w,h,96,96,PixelFormats.Bgr32,null,pixels,w*4);
         image.Freeze();
         Dispatcher.InvokeAsync(()=>{
-            if(run!=null||testing){Preview.Source=image;Empty.Visibility=Visibility.Collapsed;}
+            if(run!=null||testing||livePreview!=null){Preview.Source=image;Empty.Visibility=Visibility.Collapsed;}
             Interlocked.Exchange(ref previewLoading,0);
         },DispatcherPriority.Background);
     }
@@ -226,15 +226,28 @@ public partial class MainWindow:Window
         finally{modal=false;Apply();RefreshFiles();Refresh();}
     }
     string testInfo="";
+    CancellationTokenSource? livePreview;
+    void HidePreview(object sender,RoutedEventArgs args)=>StopPreview();
+    void StopPreview(){
+        livePreview?.Cancel();livePreview=null;
+        if(run==null)Preview.Source=null;
+        EndPreview.Visibility=Visibility.Collapsed;
+    }
     async void PreviewOnce(object sender,RoutedEventArgs args){
-        try{await TestCapture(config.Video,config.Folder,true);}catch(Exception e){Warn(e.Message);}
+        if(Target is not {} t||livePreview!=null||run!=null)return;
+        using var cts=new CancellationTokenSource();
+        livePreview=cts;
+        var cap=new Capture(t.Handle,t.Pid,config.Video,new Film(0)){Preview=ShowFrame};
+        EndPreview.Visibility=Visibility.Visible;
+        try{await cap.Run(cts.Token,true);}catch(Exception e){if(!cts.IsCancellationRequested)Warn(e.Message);}
+        finally{if(livePreview==cts)StopPreview();}
     }
     async Task<string> TestCapture(Profile profile,string folder,bool preview){
         if(Target is not {} t)throw new IOException("Откройте и выберите окно Vataga.");
         if(busy||testing||run!=null)throw new IOException("Для теста сначала выключите автозапись и завершите ручную запись.");
         if(!profile.Software&&!nvenc)throw new IOException("Выберите программный кодировщик.");
         if(!preview)CheckFolder(folder);
-        testing=true;previewWanted=true;Refresh();
+        StopPreview();testing=true;previewWanted=true;Refresh();
         try{
             var film=new Film(0);
             var cap=new Capture(t.Handle,t.Pid,profile,film){Preview=ShowFrame};

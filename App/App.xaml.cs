@@ -5,8 +5,10 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
-        singleton=new Mutex(true,@"Local\VatagaRecorder.Desktop",out bool owner);
-        if(!owner){EventWaitHandle.TryOpenExisting(@"Local\VatagaRecorder.Show",out var signal);signal?.Set();Shutdown();return;}
+        if(!e.Args.Contains("--self-test")){
+            singleton=new Mutex(true,@"Local\VatagaRecorder.Desktop",out bool owner);
+            if(!owner){EventWaitHandle.TryOpenExisting(@"Local\VatagaRecorder.Show",out var signal);signal?.Set();Shutdown();return;}
+        }
         try{
             var window=new MainWindow(e.Args.Contains("--self-test"));
             MainWindow=window;

@@ -23,7 +23,7 @@ if($Tests){
     dotnet run --project MediaTests -c Release
     if($LASTEXITCODE){throw 'Media tests failed'}
 }
-$out=Join-Path $PWD 'dist/Vataga Recorder'
+$out=Join-Path $PWD 'dist/Vataga Recorder 0.2'
 dotnet publish App/VatagaRecorder.csproj -c Release --no-self-contained -o "$out" -p:DebugType=None
 if($LASTEXITCODE){throw 'Publish failed'}
 Copy-Item -LiteralPath "$media/bin/ffmpeg.exe","$media/bin/ffprobe.exe" -Destination $out

@@ -28,10 +28,13 @@
    <CheckBox x:Name="Ask" Style="{StaticResource Toggle}" VerticalAlignment="Center"/>
    <TextBlock Text="Предлагать имя и папку после записи" Margin="10,0" VerticalAlignment="Center"/>
   </StackPanel>
-  <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+  <DockPanel>
+   <Button Content="В корзину" Foreground="#FF9399" Click="Recycle" DockPanel.Dock="Left" ToolTip="Удалить видео с диска"/>
+   <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
    <Button Content="Оставить как есть" IsCancel="True"/>
    <Button x:Name="ApplyButton" Content="Применить" IsDefault="True" Style="{StaticResource Primary}" Margin="12,0,0,0" Click="Apply"/>
-  </StackPanel>
+   </StackPanel>
+  </DockPanel>
  </StackPanel>
  </ScrollViewer>
 </Window>

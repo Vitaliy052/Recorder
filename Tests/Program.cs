@@ -128,6 +128,40 @@ static void Run(string[] args)
             Check(locked.Available && locked.Uncertain);
         }
         Check(locked.Poll().SequenceEqual(new[]{T(4,1.25m),T(5,1.25m)}));
+        string Exit(int s) => Line(42,s).Replace("1.25,","0,").Replace("false","true");
+        File.WriteAllText(file,Line(42,1)+"\n"+Exit(2)+"\n");
+        File.WriteAllText(tomorrow,"");
+        using var late = new Tailer(42,epoch,root,At(10));
+        var restored = new Session();
+        List<DateTimeOffset> begins = [];
+        restored.Started += begins.Add;
+        using (File.Open(file,FileMode.Open,FileAccess.Read,FileShare.None))
+            Check(late.PollLive(restored,At(11)).Count==0);
+        Check(late.PollLive(restored,At(12)).Count==0 && begins.Count==0);
+        File.WriteAllText(tomorrow,Line(42,3)+"\n");
+        Check(late.PollLive(restored,At(13)).Count==0 && begins.Single()==At(13));
+        Check(restored.Positions.Single()==T(3,1.25m));
+
+        File.WriteAllText(tomorrow,Line(42,10)+"\n"+Exit(11)+"\n");
+        File.WriteAllText(file,Line(42,4)+"\n");
+        foreach (bool delay in new[]{false,true})
+        {
+            using var fresh = new Tailer(42,epoch,root,At(10));
+            var live = new Session();
+            begins.Clear();
+            live.Started += begins.Add;
+            using (File.Open(file,FileMode.Open,FileAccess.Read,FileShare.None))
+            {
+                if(delay)
+                    using(File.Open(tomorrow,FileMode.Open,FileAccess.Read,FileShare.None))
+                        Check(fresh.PollLive(live,At(10)).Count==0);
+                foreach(var trade in fresh.PollLive(live,At(12))) live.Update(trade);
+            }
+            Check(begins.Single()==At(0) && live.Deadline==At(21));
+            Check(fresh.PollLive(live,At(13)).Count==0 && live.Positions.Count==0);
+            live.Tick(At(23));
+            Check(!live.Recording);
+        }
         var src = Path.Combine(root,"src.mp4");
         File.WriteAllText(src,"original");
         var sub = Directory.CreateDirectory(Path.Combine(root,"Памп")).FullName;

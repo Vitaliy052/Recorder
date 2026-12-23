@@ -17,7 +17,7 @@ public partial class MainWindow
         string status=busy?"Завершение…":testing?"Проверка окна":run?.Video.Minimized==true?"Окно свёрнуто":
             active?(s!.Manual?"Ручная запись":countdown>=0?"Дозапись":"Идёт запись"):
             !selected?(WindowsList.Items.Count==0?"Ожидание Vataga":"Выберите окно"):
-            run==null?"Автозапись выключена":buffered<cfg.Before?"Заполнение буфера":run.Confirmed?"Готов к записи":"Ожидание событий";
+            run==null?"Автозапись выключена":buffered<cfg.Before?"Заполнение буфера":run.Confirmed?"События поступают":"Ожидание новых событий";
         if(active && !s!.Manual && countdown==0)status="Сохранение";
         Status.Text=status;
         Light.Fill=active?red:run==null?grey:run.Confirmed&&buffered>=cfg.Before?green:amber;
@@ -33,11 +33,11 @@ public partial class MainWindow
         MainAction.Style=(Style)FindResource(active?typeof(Button):"Primary");
         MainAction.ToolTip=active&&!s!.Manual?"Сохраняет ролик и отключает автозапись. Сделки не затрагиваются.":"Ручная запись";
         Empty.Visibility=ShowIf(Preview.Source==null);
-        Probe.Visibility=ShowIf(selected&&run==null&&!testing);
+        Probe.Visibility=ShowIf(selected&&run==null&&!testing&&livePreview==null);
         Intro.Text=testing||run!=null?"Подключение к окну…":selected?"Окно выбрано":WindowsList.Items.Count>0?"Выберите окно":"Откройте Vataga.terminal";
         Tip.Text=selected?"Для предзаписи включите автоматический режим":"Окна терминала появятся в списке справа";
         SourceTag.Visibility=ShowIf(Preview.Source!=null);
-        TagText.Text=run==null?"Проверочный кадр":run.Video.Minimized||run.Video.StaticPicture?"Нет обновлений • проверьте Vataga":$"{run.Video.Width} × {run.Video.Height}   •   {p.Fps} кадр/с";
+        TagText.Text=run==null?livePreview!=null?"Прямой эфир · без записи":"Проверочный кадр":run.Video.Minimized||run.Video.StaticPicture?"Нет обновлений • проверьте Vataga":$"{run.Video.Width} × {run.Video.Height}   •   {p.Fps} кадр/с";
         Audio.Text=!p.Sound?"Без звука":run==null?"Только Vataga":run.Video.AudioActive?"Только Vataga":run.Video.SoundError!=null?"Без звука • недоступен":"Проверка…";
         Audio.ToolTip=run?.Video.SoundError;
         Timing.Visibility=ShowIf(!active);
@@ -125,7 +125,9 @@ public partial class MainWindow
         Recover.Visibility=Visibility.Collapsed;
         if(!Directory.Exists(root))return;
         try{
-            damaged=Directory.GetFiles(root,"Vataga-*.partial").Where(p=>!repairing.Contains(p)&&CanRead(p)).ToArray();
+            damaged=Directory.GetFiles(root,"Vataga-*.partial").Where(p=>
+                System.Text.RegularExpressions.Regex.IsMatch(Path.GetFileName(p),@"\AVataga-[0-9a-fA-F]{32}\.partial\z")
+                && !repairing.Contains(p)&&CanRead(p)).ToArray();
             Recover.Visibility=ShowIf(damaged.Length>0);
             var options=new EnumerationOptions{IgnoreInaccessible=true,AttributesToSkip=FileAttributes.ReparsePoint|FileAttributes.Hidden};
             var recent=Library.Folders(root).Select(f=>Path.Combine(root,f)).Prepend(root)
