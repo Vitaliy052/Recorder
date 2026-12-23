@@ -1,0 +1,13 @@
+.tools/
+.superpowers/
+bin/
+obj/
+dist/
+*.user
+*.partial
+*.mp4
+*.pdb
+*.obj
+*.lib
+*.exp
+.vs/
