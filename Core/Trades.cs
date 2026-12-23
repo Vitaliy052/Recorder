@@ -35,6 +35,7 @@ public sealed class Session(int before = 10, int after = 10)
     readonly Dictionary<(string,string,string),Trade> open = [];
     readonly Dictionary<(string,string,string),Trade> latest = [];
     DateTimeOffset? start;
+    DateTimeOffset? lastClose;
     public bool Manual { get; private set; }
     public bool Recording => start.HasValue;
     public bool Uncertain { get; private set; }
@@ -45,8 +46,14 @@ public sealed class Session(int before = 10, int after = 10)
 
     public void Restore(IEnumerable<Trade> history, DateTimeOffset now)
     {
-        foreach (var t in history) Apply(t);
-        if (open.Count != 0) Begin(now, now);
+        foreach (var t in history.OrderBy(t => t.Time)) Apply(t);
+        if (open.Count != 0)
+        {
+            Deadline = null;
+            Begin(now, now);
+        }
+        else if (Recording && lastClose is {} close) Deadline = close.AddSeconds(after);
+        else if (!Recording) lastClose = null;
     }
 
     bool Apply(Trade t)
@@ -62,7 +69,10 @@ public sealed class Session(int before = 10, int after = 10)
                 return false;
             }
             latest[key] = t;
-            return open.Remove(key);
+            if (!open.Remove(key)) return false;
+            // Different accounts may report exits out of order, even during the grace period.
+            if (lastClose == null || t.Time > lastClose) lastClose = t.Time;
+            return true;
         }
         if (t.Closed || active != null && active.Id != t.Id) Uncertain = true;
         latest[key] = open[key] = t;
@@ -73,7 +83,7 @@ public sealed class Session(int before = 10, int after = 10)
     {
         if (!Apply(t)) return;
         if (Deadline is {} end && t.Time > end) Expire(end);
-        if (open.Count == 0) Deadline = t.Time.AddSeconds(after);
+        if (open.Count == 0) Deadline = lastClose?.AddSeconds(after);
         else
         {
             Deadline = null;
@@ -111,6 +121,7 @@ public sealed class Session(int before = 10, int after = 10)
 
     void Finish(DateTimeOffset end)
     {
+        lastClose = null;
         if (start is not {} from) return;
         start = null;
         Stopped?.Invoke(from,end < from ? from : end);
@@ -179,9 +190,17 @@ public sealed class Tailer(int processId, DateTimeOffset processStart, string? d
             foreach (var path in paths)
             {
                 if (!files.TryGetValue(path,out var cursor)) files[path] = cursor = new();
-                Read(path,cursor,batch);
+                try
+                {
+                    Read(path,cursor,batch);
+                    if (path == paths[^1]) Available = true;
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                    // Retry this cursor next poll without blocking newer daily files.
+                    Uncertain = true;
+                }
             }
-            Available = paths.Length > 0;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

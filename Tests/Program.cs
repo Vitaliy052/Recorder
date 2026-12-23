@@ -78,6 +78,24 @@ static void Run(string[] args)
     immediate.SetManual(false,At(8));
     Check(clips.Last()==(At(3),At(8)));
 
+    var delayed = new Session();
+    delayed.Stopped += (start,end) => clips.Add((start,end));
+    foreach (var t in new[]{T(0,1),T(1,1,"b"),T(20,0),T(15,0,"b")}) delayed.Update(t);
+    Check(delayed.Deadline==At(30));
+    delayed.Update(T(8,1,"c"));
+    delayed.Update(T(12,0,"c"));
+    Check(delayed.Deadline==At(30));
+    delayed.Restore([T(28,1,"d")],At(29));
+    delayed.Tick(At(32));
+    Check(delayed.Recording && delayed.Deadline==null);
+    delayed.Update(T(35,0,"d"));
+    delayed.Tick(At(47));
+    Check(clips.Last()==(At(-10),At(45)));
+    delayed.Stop(At(48));
+    delayed.Restore([T(0,1),T(1,1,"b"),T(20,0)],At(21));
+    delayed.Update(T(15,0,"b"));
+    Check(delayed.Deadline==At(30));
+
     var dir = Directory.CreateTempSubdirectory();
     try
     {
@@ -103,6 +121,13 @@ static void Run(string[] args)
         File.AppendAllText(file,Line(42,5)+"\n");
         File.WriteAllText(tomorrow,Line(42,6)+"\n");
         Check(reader.Poll().SequenceEqual(new[]{T(5,1.25m),T(6,1.25m)}));
+        using var locked = new Tailer(42,epoch,root);
+        using (File.Open(file,FileMode.Open,FileAccess.Read,FileShare.None))
+        {
+            Check(locked.Poll().SequenceEqual(new[]{T(6,1.25m)}));
+            Check(locked.Available && locked.Uncertain);
+        }
+        Check(locked.Poll().SequenceEqual(new[]{T(4,1.25m),T(5,1.25m)}));
         var src = Path.Combine(root,"src.mp4");
         File.WriteAllText(src,"original");
         var sub = Directory.CreateDirectory(Path.Combine(root,"Памп")).FullName;
