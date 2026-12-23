@@ -1,0 +1,124 @@
+<Window x:Class="Recorder.Preferences" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="Настройки" Width="980" Height="685" WindowStartupLocation="CenterOwner" Background="#15161B" Foreground="#F6F6FA" FontSize="15">
+ <Window.Resources>
+  <Style TargetType="TabItem">
+   <Setter Property="Foreground" Value="#F6F6FA"/>
+   <Setter Property="Template">
+    <Setter.Value>
+     <ControlTemplate TargetType="TabItem">
+      <Border Name="Line" BorderThickness="0,0,0,3" Padding="18,12" Background="Transparent">
+       <ContentPresenter ContentSource="Header" TextElement.Foreground="#F6F6FA"/>
+      </Border>
+      <ControlTemplate.Triggers>
+       <Trigger Property="IsSelected" Value="True"><Setter TargetName="Line" Property="BorderBrush" Value="#A19AFF"/></Trigger>
+       <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Line" Property="Background" Value="#262732"/></Trigger>
+      </ControlTemplate.Triggers>
+     </ControlTemplate>
+    </Setter.Value>
+   </Setter>
+  </Style>
+  <Style x:Key="TitleStyle" TargetType="TextBlock">
+   <Setter Property="Foreground" Value="#F6F6FA"/>
+   <Setter Property="FontWeight" Value="SemiBold"/>
+   <Setter Property="FontSize" Value="20"/>
+   <Setter Property="Margin" Value="0,0,0,16"/>
+  </Style>
+ </Window.Resources>
+ <DockPanel Margin="22">
+  <TextBlock DockPanel.Dock="Top" Text="Настройки" FontSize="26" FontWeight="Bold"/>
+  <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+   <Button DockPanel.Dock="Right" Style="{StaticResource Primary}" Content="Сохранить" Click="Save" Margin="12,0,0,0"/>
+   <Button DockPanel.Dock="Right" Content="Отмена" IsCancel="True"/>
+   <TextBlock x:Name="Status" VerticalAlignment="Center" TextWrapping="Wrap" Text="Изменения применятся к следующей записи"/>
+  </DockPanel>
+  <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+   <TabControl Background="Transparent" BorderThickness="0" Foreground="#F6F6FA" Padding="0,20,0,0" MinWidth="855">
+    <TabItem Header="Видео">
+     <Grid TextElement.Foreground="#F6F6FA">
+      <Grid.ColumnDefinitions><ColumnDefinition Width="1.15*"/><ColumnDefinition/></Grid.ColumnDefinitions>
+      <StackPanel Margin="0,0,20,0">
+       <DockPanel><TextBlock x:Name="Custom" Text="Свой профиль" DockPanel.Dock="Right" FontSize="13" Foreground="#AAA6FF" Margin="9,5,0,0"/><TextBlock Text="Профиль записи" Style="{StaticResource TitleStyle}"/></DockPanel>
+       <UniformGrid Rows="1" x:Name="Profiles" Margin="0,0,0,16">
+        <Button Content="Экономный" Click="Preset"/>
+        <Button Content="Обычный" Click="Preset"/>
+        <Button Content="Для канала" Click="Preset"/>
+       </UniformGrid>
+       <UniformGrid Columns="2" Rows="4" Height="190">
+        <TextBlock Text="Разрешение" VerticalAlignment="Center"/>
+        <ComboBox x:Name="Resolution" Margin="0,5" SelectionChanged="Highlight">
+         <ComboBoxItem>Как в источнике</ComboBoxItem><ComboBoxItem>До 1080p</ComboBoxItem>
+        </ComboBox>
+        <TextBlock Text="Частота кадров" VerticalAlignment="Center"/>
+        <ComboBox x:Name="Frames" Margin="0,5" SelectionChanged="Highlight">
+         <ComboBoxItem>30 кадр/с</ComboBoxItem><ComboBoxItem>60 кадр/с</ComboBoxItem>
+        </ComboBox>
+        <TextBlock Text="Кодировщик" VerticalAlignment="Center"/>
+        <ComboBox x:Name="Encoder" Margin="0,5" SelectionChanged="Highlight">
+         <ComboBoxItem>NVIDIA NVENC H.264</ComboBoxItem><ComboBoxItem>Процессор · x264</ComboBoxItem>
+        </ComboBox>
+        <TextBlock x:Name="QualityLabel" VerticalAlignment="Center"/>
+        <UniformGrid Rows="1" Margin="0,5">
+         <Button Content="−" Click="Decrease"/>
+         <TextBox x:Name="Quality" TextAlignment="Center" TextChanged="Highlight"/>
+         <Button Content="+" Click="Increase"/>
+        </UniformGrid>
+       </UniformGrid>
+       <TextBlock Text="От 0 до 51. Чем меньше число, тем точнее изображение и обычно больше файл." Foreground="#BCBDCA" TextWrapping="Wrap" Margin="0,6,0,18"/>
+       <CheckBox x:Name="Pointer" Content="Показывать курсор"/>
+       <CheckBox x:Name="FullColor" Content="Чёткие цветные цифры · 4:4:4" Margin="0,10,0,0" ToolTip="Больше нагрузка и размер файла. Поддерживают не все проигрыватели."/>
+       <TextBlock Text="Формат файла    MP4  ·  H.264" Margin="0,10"/>
+      </StackPanel>
+      <Border Grid.Column="1" BorderThickness="1,0,0,0" BorderBrush="#41414E" Padding="20,0,0,0">
+       <StackPanel>
+        <TextBlock Text="Фрагмент кадра   ·   100%" Style="{StaticResource TitleStyle}"/>
+        <Grid Height="242" Background="#0C0D11">
+         <TextBlock x:Name="Empty" Text="Здесь появится кадр из теста" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+         <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+          <Image x:Name="Still" HorizontalAlignment="Left" VerticalAlignment="Top" SnapsToDevicePixels="True"/>
+         </ScrollViewer>
+        </Grid>
+        <TextBlock x:Name="Details" TextWrapping="Wrap" Margin="0,10" Foreground="#C5C6D4"/>
+        <WrapPanel>
+         <Button Content="Записать тест · 10 с" Click="Record"/>
+         <Button Content="Открыть ролик" Margin="8,0,0,0" x:Name="Play" IsEnabled="False" Click="OpenClip"/>
+        </WrapPanel>
+        <TextBlock TextWrapping="Wrap" Margin="0,10,0,0" Foreground="#BCBDCA" Text="Для теста приостановите автозапись. После возобновления буфер заполнится заново. При перегрузке выберите 30 кадр/с."/>
+       </StackPanel>
+      </Border>
+     </Grid>
+    </TabItem>
+    <TabItem Header="Звук">
+     <StackPanel TextElement.Foreground="#F6F6FA">
+      <TextBlock Text="Источник звука" Style="{StaticResource TitleStyle}"/>
+      <CheckBox x:Name="Sound" Content="Записывать звук выбранного процесса Vataga и дочерних процессов · AAC"/>
+      <TextBlock Margin="0,18" TextWrapping="Wrap" Text="Звуки других окон того же процесса тоже могут попасть в запись. Если Windows не позволит выделить звук, сохранится только видео."/>
+      <TextBlock TextWrapping="Wrap" Text="На вкладке «Видео» запишите тест с сигналом Vataga и звуком другого приложения. Прослушайте ролик. Если слышны посторонние звуки, отключите запись звука."/>
+     </StackPanel>
+    </TabItem>
+    <TabItem Header="Сохранение">
+     <StackPanel TextElement.Foreground="#F6F6FA">
+      <TextBlock Text="Основная папка" Style="{StaticResource TitleStyle}"/>
+      <DockPanel>
+       <Button DockPanel.Dock="Right" Content="Выбрать…" Click="Browse" Margin="10,0,0,0"/>
+       <TextBox x:Name="Folder" IsReadOnly="True"/>
+      </DockPanel>
+      <CheckBox x:Name="Ask" Margin="0,20" Content="Предлагать имя и папку после записи"/>
+      <TextBlock Text="В списке будут видны существующие подпапки первого уровня."/>
+     </StackPanel>
+    </TabItem>
+    <TabItem Header="Горячие клавиши">
+     <StackPanel TextElement.Foreground="#F6F6FA">
+      <TextBlock Text="Управление ручной записью" Style="{StaticResource TitleStyle}"/>
+      <TextBlock Text="Выберите поле и нажмите сочетание с Ctrl, Alt или Shift либо функциональную клавишу. Delete очищает поле." TextWrapping="Wrap"/>
+      <UniformGrid Columns="2" Rows="3" Width="600" HorizontalAlignment="Left" Margin="0,20">
+       <TextBlock Text="Начать или завершить" VerticalAlignment="Center"/><TextBox x:Name="SwitchKey" Margin="0,5" IsReadOnly="True" PreviewKeyDown="Assign"/>
+<TextBlock Text="Начать" VerticalAlignment="Center"/><TextBox x:Name="StartKey" Margin="0,5" IsReadOnly="True" PreviewKeyDown="Assign"/>
+<TextBlock Text="Завершить" VerticalAlignment="Center"/><TextBox x:Name="StopKey" Margin="0,5" IsReadOnly="True" PreviewKeyDown="Assign"/>
+      </UniformGrid>
+      <TextBlock Text="После сохранения проверьте, нет ли конфликтов с командами терминала."/>
+     </StackPanel>
+    </TabItem>
+   </TabControl>
+  </ScrollViewer>
+ </DockPanel>
+</Window>

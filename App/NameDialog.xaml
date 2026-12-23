@@ -1,0 +1,40 @@
+<Window x:Class="Recorder.NameDialog" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="Имя и папка" Width="650" SizeToContent="Height" WindowStartupLocation="CenterOwner" Background="#15161B" Foreground="#F6F6FA" FontSize="15">
+ <ScrollViewer VerticalScrollBarVisibility="Auto">
+ <StackPanel Margin="24">
+  <StackPanel Orientation="Horizontal">
+   <TextBlock Text="✓" Foreground="#60E9B3" FontSize="26" Margin="0,0,12,0"/>
+   <TextBlock Text="Запись сохранена" FontWeight="Bold" FontSize="24"/>
+  </StackPanel>
+  <TextBlock x:Name="Original" Foreground="#C5C6D4" TextWrapping="Wrap" Margin="0,8"/>
+  <TextBlock Text="Имя файла" FontWeight="SemiBold" Margin="0,10,0,6"/>
+  <DockPanel>
+   <TextBlock DockPanel.Dock="Right" Text=".mp4" Margin="8,0" VerticalAlignment="Center"/>
+   <TextBox x:Name="Stem" FontSize="18" TextChanged="UpdatePath"/>
+  </DockPanel>
+  <TextBlock Text="Папка для видео" FontWeight="SemiBold" Margin="0,14,0,6"/>
+  <DockPanel>
+   <Button DockPanel.Dock="Right" Content="↻" ToolTip="Обновить список" Click="RefreshFolders" Margin="6,0,0,0"/>
+   <Button DockPanel.Dock="Right" x:Name="More" Content="Ещё…" Click="Expand" Margin="6,0,0,0"/>
+   <UniformGrid x:Name="Choices" Rows="1"/>
+  </DockPanel>
+  <StackPanel x:Name="Extra" Visibility="Collapsed">
+   <TextBox x:Name="Search" ToolTip="Поиск подпапок" TextChanged="Filter" Margin="0,8,0,4"/>
+   <ListBox x:Name="Matches" Background="#202127" Foreground="White" MaxHeight="110" SelectionChanged="Pick"/>
+  </StackPanel>
+  <TextBlock x:Name="Destination" TextWrapping="Wrap" Margin="0,10,0,16"/>
+  <Separator Background="#474953"/>
+  <StackPanel Orientation="Horizontal" Margin="0,14">
+   <CheckBox x:Name="Ask" Style="{StaticResource Toggle}" VerticalAlignment="Center"/>
+   <TextBlock Text="Предлагать имя и папку после записи" Margin="10,0" VerticalAlignment="Center"/>
+  </StackPanel>
+  <DockPanel>
+   <Button Content="В корзину" Foreground="#FF9399" Click="Recycle" DockPanel.Dock="Left" ToolTip="Удалить видео с диска"/>
+   <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+   <Button Content="Оставить как есть" IsCancel="True"/>
+   <Button x:Name="ApplyButton" Content="Применить" IsDefault="True" Style="{StaticResource Primary}" Margin="12,0,0,0" Click="Apply"/>
+   </StackPanel>
+  </DockPanel>
+ </StackPanel>
+ </ScrollViewer>
+</Window>

@@ -1,0 +1,77 @@
+<Window x:Class="Recorder.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="Vataga Recorder" Width="1060" Height="750" MinWidth="875" MinHeight="625" WindowStartupLocation="CenterScreen" Background="#14151A" Foreground="#F6F7FF" FontSize="15" FontFamily="Segoe UI" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
+ <Window.Resources>
+  <Style TargetType="TextBlock" x:Key="Hint"><Setter Property="Foreground" Value="#AAACBB"/><Setter Property="FontSize" Value="14"/><Setter Property="VerticalAlignment" Value="Center"/></Style>
+  <Style x:Key="Flat" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}"><Setter Property="Background" Value="Transparent"/><Setter Property="BorderBrush" Value="Transparent"/><Setter Property="Padding" Value="7,5"/></Style>
+ </Window.Resources>
+ <Grid Margin="24,10,24,0">
+  <Grid.RowDefinitions>
+   <RowDefinition Height="54"/><RowDefinition Height="Auto"/><RowDefinition Height="1.45*" MinHeight="260"/><RowDefinition Height="60"/><RowDefinition Height="*"/><RowDefinition Height="39"/>
+  </Grid.RowDefinitions>
+  <DockPanel LastChildFill="True">
+    <Button x:Name="Gear" DockPanel.Dock="Right" FontFamily="Segoe MDL2 Assets" FontSize="19" Content="&#xE713;" Style="{StaticResource Flat}" ToolTip="Настройки" Click="Configure" Margin="9,4,0,4"/>
+    <Button x:Name="MainAction" DockPanel.Dock="Right" Style="{StaticResource Primary}" VerticalAlignment="Center" Click="ActionClicked" Padding="16,10" Content="●   Начать вручную"/>
+    <CheckBox x:Name="Auto" Content="Автозапись" VerticalAlignment="Center" Margin="10,0,20,0" Style="{StaticResource Toggle}" DockPanel.Dock="Right" Click="ToggleAuto"/>
+    <StackPanel Orientation="Horizontal"><Ellipse Name="Light" Width="13" Height="13" Fill="#878997" Margin="0,0,11,0"/>
+     <TextBlock Name="Status" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="24" Text="Ожидание Vataga"/>
+     <TextBlock Name="Elapsed" Margin="13,0,0,0" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="22" Foreground="#FF727A"/>
+    </StackPanel>
+  </DockPanel>
+  <Border Grid.Row="1" Name="Notice" Background="#302B26" CornerRadius="7" Padding="12,5" Margin="0,3" Visibility="Collapsed">
+   <DockPanel><Button DockPanel.Dock="Right" Content="×" Click="Dismiss" Style="{StaticResource Flat}"/><TextBlock Name="NoticeText" Foreground="#FFD5A0" TextWrapping="Wrap" VerticalAlignment="Center" MaxHeight="60"/></DockPanel>
+  </Border>
+  <Grid Grid.Row="2" Margin="0,11,0,4"><Grid.ColumnDefinitions><ColumnDefinition Width="1.63*"/><ColumnDefinition Width="24"/><ColumnDefinition Width="*" MinWidth="332"/></Grid.ColumnDefinitions>
+   <Border BorderBrush="{StaticResource Rule}" BorderThickness="1" CornerRadius="10" Background="#0C0D11" Padding="1">
+    <Grid>
+     <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" x:Name="Empty">
+      <Viewbox Height="53" Margin="0,0,0,13"><Canvas Width="64" Height="60">
+       <Path Data="M 4,21 L 4,12 Q4,5 11,5 L21,5 M43,5 L53,5 Q60,5 60,12 L60,21 M60,39 L60,48 Q60,55 53,55 L43,55 M21,55 L11,55 Q4,55 4,48 L4,39" Stroke="#A5A1FF" StrokeThickness="3"/>
+       <Ellipse Canvas.Left="21" Canvas.Top="19" Width="22" Height="22" Stroke="#A5A1FF" StrokeThickness="3"/>
+      </Canvas></Viewbox>
+      <TextBlock Name="Intro" FontSize="19" FontWeight="SemiBold" TextAlignment="Center" Text="Откройте Vataga.terminal"/>
+      <TextBlock Name="Tip" HorizontalAlignment="Center" TextAlignment="Center" MaxWidth="390" Margin="14,8" TextWrapping="Wrap" Style="{StaticResource Hint}" Text="После запуска выберите окно терминала справа"/>
+      <Button x:Name="Probe" Content="Живой просмотр" HorizontalAlignment="Center" Margin="0,9,0,0" Click="PreviewOnce"/>
+     </StackPanel>
+     <Image x:Name="Preview" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/>
+     <Button x:Name="EndPreview" Content="Закрыть просмотр" VerticalAlignment="Top" HorizontalAlignment="Right" Margin="8" Visibility="Collapsed" Click="HidePreview"/>
+     <Border Name="SourceTag" Background="#C4111217" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="12" Padding="9,4" CornerRadius="5" Visibility="Collapsed"><TextBlock x:Name="TagText" FontSize="12"/></Border>
+    </Grid>
+   </Border>
+   <Grid Grid.Column="2">
+    <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height=".85*"/><RowDefinition Height="2*"/><RowDefinition Height="1.1*"/></Grid.RowDefinitions>
+    <DockPanel VerticalAlignment="Center"><TextBlock Text="Окно" Width="74" VerticalAlignment="Center"/>
+     <Button Content="&#xE72C;" FontFamily="Segoe MDL2 Assets" DockPanel.Dock="Right" Style="{StaticResource Flat}" ToolTip="Обновить окна" Click="Rescan"/>
+     <ComboBox Name="WindowsList" MaxDropDownHeight="200" SelectionChanged="SourceChanged" ToolTip="Окно Vataga.terminal"/>
+    </DockPanel>
+    <DockPanel Grid.Row="1" VerticalAlignment="Center"><TextBlock Text="Звук"/><TextBlock x:Name="Audio" Text="Без звука" HorizontalAlignment="Right" Foreground="{StaticResource Muted}"/></DockPanel>
+    <Border Grid.Row="2" BorderBrush="{StaticResource Rule}" BorderThickness="0,1">
+     <Grid>
+      <UniformGrid Name="Timing" Rows="2">
+       <DockPanel VerticalAlignment="Center"><TextBlock Text="До входа" VerticalAlignment="Center"/><StackPanel HorizontalAlignment="Right" Orientation="Horizontal"><Button Content="−" Click="ChangeTime" Tag="b-" Width="37" Padding="0"/><TextBox Name="Pre" Width="55" Margin="4,0" TextAlignment="Center" Text="10" LostKeyboardFocus="SaveTimes"/><TextBlock Text="с" Margin="0,0,9,0" VerticalAlignment="Center"/><Button Content="+" Click="ChangeTime" Tag="b+" Width="37" Padding="0"/></StackPanel></DockPanel>
+       <DockPanel VerticalAlignment="Center"><TextBlock Text="После выхода" VerticalAlignment="Center"/><StackPanel HorizontalAlignment="Right" Orientation="Horizontal"><Button Content="−" Click="ChangeTime" Tag="a-" Width="37" Padding="0"/><TextBox Name="Post" Width="55" Margin="4,0" TextAlignment="Center" Text="10" LostKeyboardFocus="SaveTimes"/><TextBlock Text="с" Margin="0,0,9,0" VerticalAlignment="Center"/><Button Content="+" Click="ChangeTime" Tag="a+" Width="37" Padding="0"/></StackPanel></DockPanel>
+      </UniformGrid>
+      <ScrollViewer Name="Active" VerticalScrollBarVisibility="Auto" Visibility="Collapsed"><StackPanel x:Name="Positions" Margin="0,7"/></ScrollViewer>
+     </Grid>
+    </Border>
+    <StackPanel Grid.Row="3" VerticalAlignment="Center">
+     <DockPanel><TextBlock x:Name="Buffer" Text="Буфер выключен" Style="{StaticResource Hint}"/><TextBlock x:Name="Seconds" HorizontalAlignment="Right"/></DockPanel>
+     <ProgressBar Name="Bar" Height="5" BorderThickness="0" Margin="0,11,0,0" Background="#31323D" Foreground="#A19CFF" Maximum="10"/>
+    </StackPanel>
+   </Grid>
+  </Grid>
+  <DockPanel Grid.Row="3">
+   <Button Content="Открыть папку  ↗" Click="OpenFolder" Style="{StaticResource Flat}" DockPanel.Dock="Right" VerticalAlignment="Center"/>
+   <Button x:Name="Pending" Click="Resolve" DockPanel.Dock="Right" VerticalAlignment="Center" Visibility="Collapsed" Foreground="{StaticResource Accent}" Margin="0,0,12,0"/>
+   <Button Name="Recover" Content="Восстановить" Click="Repair" DockPanel.Dock="Right" VerticalAlignment="Center" Visibility="Collapsed" Margin="0,0,8,0"/>
+   <TextBlock Text="Последние записи" FontSize="21" FontWeight="SemiBold" VerticalAlignment="Center"/>
+  </DockPanel>
+  <Grid Grid.Row="4">
+   <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Name="Clips"/></ScrollViewer>
+   <Border Name="NoClips" Background="#191A21" CornerRadius="9" Padding="16"><StackPanel VerticalAlignment="Center">
+    <TextBlock Text="Здесь появятся записи сделок" FontSize="17" HorizontalAlignment="Center" FontWeight="SemiBold"/>
+    <TextBlock x:Name="FolderLabel" Style="{StaticResource Hint}" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,7,0,0"/>
+   </StackPanel></Border>
+  </Grid>
+  <DockPanel Grid.Row="5"><TextBlock Name="Quality" Style="{StaticResource Hint}"/><TextBlock Name="Free" Style="{StaticResource Hint}" HorizontalAlignment="Right"/></DockPanel>
+ </Grid>
+</Window>
