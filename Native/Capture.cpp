@@ -10,6 +10,9 @@
 #include <windows.graphics.directx.direct3d11.interop.h>
 #include <algorithm>
 #include <memory>
+#include <atomic>
+#include <vector>
+#include <emmintrin.h>
 
 using namespace winrt;
 using namespace winrt::Windows::Graphics;
@@ -24,56 +27,76 @@ struct Video {
     com_ptr<ID3D11Device> device;
     com_ptr<ID3D11DeviceContext> context;
     com_ptr<ID3D11Texture2D> staging;
+    bool pendingCopy=false;
+    ULONGLONG times[9]{};
     GraphicsCaptureItem item{nullptr};
+    std::shared_ptr<std::atomic_bool> closed=std::make_shared<std::atomic_bool>(false);
     Direct3D11CaptureFramePool pool{nullptr};
     GraphicsCaptureSession session{nullptr};
     IDirect3DDevice runtime{nullptr};
     SizeInt32 size{};
     DXGI_FORMAT format=DXGI_FORMAT_B8G8R8A8_UNORM;
     DirectXPixelFormat pixels=DirectXPixelFormat::B8G8R8A8UIntNormalized;
-    HDC dc{};
-    HBITMAP image{};
-    HGDIOBJ previous{};
-    void* bits{};
+    struct Column {int index,weight;};
+    std::vector<Column> columns;
+    std::vector<BYTE> cached;
     int width{},height{};
     ~Video() noexcept {
         try{if(session)session.Close();if(pool)pool.Close();}catch(...){}
-        if(previous)SelectObject(dc,previous);
-        if(image)DeleteObject(image);
-        if(dc)DeleteDC(dc);
     }
     void verify(){
         DWORD actual=0;
-        if(!window || !pid || !GetWindowThreadProcessId(window,&actual) || actual!=pid)
+        if(*closed || !window || !pid || !GetWindowThreadProcessId(window,&actual) || actual!=pid)
             throw hresult_error(E_HANDLE);
     }
     void open(bool cursor,bool limit){
         verify();
         auto factory=get_activation_factory<GraphicsCaptureItem,IGraphicsCaptureItemInterop>();
         check_hresult(factory->CreateForWindow(window,guid_of<GraphicsCaptureItem>(),put_abi(item)));
+        item.Closed([flag=closed](auto&&,auto&&){flag->store(true);});
         check_hresult(D3D11CreateDevice(nullptr,D3D_DRIVER_TYPE_HARDWARE,nullptr,D3D11_CREATE_DEVICE_BGRA_SUPPORT,
             nullptr,0,D3D11_SDK_VERSION,device.put(),nullptr,context.put()));
         check_hresult(CreateDirect3D11DeviceFromDXGIDevice(device.as<IDXGIDevice>().get(),reinterpret_cast<IInspectable**>(put_abi(runtime))));
         size=item.Size();
         if(size.Width<2||size.Height<2)throw hresult_error(E_INVALIDARG);
-        double scale=limit?(std::min)({1.,1920./size.Width,1080./size.Height}):1.;
-        width=int(size.Width*scale)&~1;height=int(size.Height*scale)&~1;
-        if(width<2||height<2||width>8192||height>8192)throw hresult_error(E_INVALIDARG);
         pool=Direct3D11CaptureFramePool::CreateFreeThreaded(runtime,pixels,2,size);
         session=pool.CreateCaptureSession(item);
         if(auto v=session.try_as<IGraphicsCaptureSession2>())v.IsCursorCaptureEnabled(cursor);
         session.StartCapture();
+        // DWM may report different content bounds from the original item size.
+        // Negotiate the actual pixel dimensions before starting a fixed-size stream.
+        for(int i=0;i<100;i++){
+            auto first=pool.TryGetNextFrame();
+            if(first){
+                auto real=first.ContentSize();first.Close();
+                if(real.Width>1&&real.Height>1){
+                    if(real.Width!=size.Width||real.Height!=size.Height){
+                        size=real;pool.Recreate(runtime,pixels,2,size);
+                    }
+                    break;
+                }
+            }
+            Sleep(5);
+        }
+        double scale=limit?(std::min)({1.,1920./size.Width,1080./size.Height}):1.;
+        width=int(size.Width*scale)&~1;height=int(size.Height*scale)&~1;
+        if(width<2||height<2||width>8192||height>8192)throw hresult_error(E_INVALIDARG);
     }
     // Pixel buffers never come from the desktop DC, only from the selected capture item.
     int read(unsigned char* output){
+        auto t=GetTickCount64();
+        auto mark=[&](int i){auto now=GetTickCount64();times[i]+=now-t;t=now;};
         verify();
+        mark(0);
         if(IsIconic(window))return 2;
+        if(!pendingCopy){
         auto frame=pool.TryGetNextFrame();
+        mark(1);
         if(!frame)return 0;
         auto updated=frame.ContentSize();
         if(updated.Width<2||updated.Height<2)return 2;
         if(size.Width!=updated.Width||size.Height!=updated.Height){
-            frame.Close();size=updated;staging=nullptr;
+            frame.Close();size=updated;staging=nullptr;columns.clear();
             pool.Recreate(runtime,pixels,2,size);
             return 0;
         }
@@ -88,29 +111,59 @@ struct Video {
             desc.CPUAccessFlags=D3D11_CPU_ACCESS_READ;
             check_hresult(device->CreateTexture2D(&desc,nullptr,staging.put()));
         }
+        mark(2);
         context->CopyResource(staging.get(),texture.get());
+        context->Flush();
+        mark(3);
+        pendingCopy=true;
+        }
         D3D11_MAPPED_SUBRESOURCE mapped{};
-        check_hresult(context->Map(staging.get(),0,D3D11_MAP_READ,0,&mapped));
+        auto hr=context->Map(staging.get(),0,D3D11_MAP_READ,D3D11_MAP_FLAG_DO_NOT_WAIT,&mapped);
+        if(hr==DXGI_ERROR_WAS_STILL_DRAWING)return 0;
+        check_hresult(hr);
+        pendingCopy=false;
+        mark(4);
         struct Unmap{Video& v;~Unmap(){v.context->Unmap(v.staging.get(),0);}} unmap{*this};
+        times[7]=size.Width;times[8]=size.Height;
         if(size.Width-width>=0 && size.Width-width<=1 && size.Height-height>=0 && size.Height-height<=1){
             for(int y=0;y<height;y++)memcpy(output+y*width*4,(BYTE*)mapped.pData+y*mapped.RowPitch,width*4);
+            mark(5);
         }else{
-            BITMAPINFO b{};auto& h=b.bmiHeader;
-            h.biSize=sizeof h;h.biPlanes=1;h.biBitCount=32;h.biWidth=width;h.biHeight=-height;
-            if(!dc){
-                dc=CreateCompatibleDC(nullptr);
-                image=CreateDIBSection(dc,&b,DIB_RGB_COLORS,&bits,nullptr,0);
-                if(!dc||!image||!bits)throw hresult_error(E_OUTOFMEMORY);
-                previous=SelectObject(dc,image);
-                SetStretchBltMode(dc,HALFTONE);SetBrushOrgEx(dc,0,0,nullptr);
-            }
+            // Fixed output canvas. Read only valid pixels, preserving the aspect ratio
+            // even if the terminal is resized while the encoder is running.
             double scale=(std::min)(double(width)/size.Width,double(height)/size.Height);
             int w=int(size.Width*scale),ht=int(size.Height*scale);
-            PatBlt(dc,0,0,width,height,BLACKNESS);
-            h.biWidth=mapped.RowPitch/4;h.biHeight=-size.Height;
-            if(!StretchDIBits(dc,(width-w)/2,(height-ht)/2,w,ht,0,0,size.Width,size.Height,mapped.pData,&b,DIB_RGB_COLORS,SRCCOPY))
-                throw hresult_error(E_FAIL);
-            GdiFlush();memcpy(output,bits,width*height*4);
+            cached.resize(size_t(size.Height)*size.Width*4);
+            for(int y=0;y<size.Height;y++)memcpy(cached.data()+y*size.Width*4,(BYTE*)mapped.pData+y*mapped.RowPitch,size.Width*4);
+            if(columns.empty()){
+                for(int x=0;x<w;x++){
+                    double u=std::clamp((x+.5)/scale-.5,0.,size.Width-1.);
+                    int i=(std::min)(int(u),size.Width-2);
+                    columns.push_back({i,int((u-i)*256+.5)});
+                }
+            }
+            memset(output,0,width*height*4);
+            for(int y=0;y<ht;y++){
+                double v=std::clamp((y+.5)/scale-.5,0.,size.Height-1.);
+                int j=(std::min)(int(v),size.Height-2);
+                auto b=_mm_set1_epi16(short((v-j)*256+.5));
+                auto a=_mm_sub_epi16(_mm_set1_epi16(256),b);
+                auto top=cached.data()+j*size.Width*4;
+                auto dst=(uint32_t*)output+(y+(height-ht)/2)*width+(width-w)/2;
+                auto z=_mm_setzero_si128();
+                for(int x=0;x<w;x++){
+                    auto col=columns[x];
+                    auto p=top+4*col.index;
+                    auto up=_mm_unpacklo_epi8(_mm_loadl_epi64((const __m128i*)p),z);
+                    auto down=_mm_unpacklo_epi8(_mm_loadl_epi64((const __m128i*)(p+size.Width*4)),z);
+                    auto row=_mm_srli_epi16(_mm_add_epi16(_mm_mullo_epi16(up,a),_mm_mullo_epi16(down,b)),8);
+                    auto weights=_mm_set_epi16(col.weight,col.weight,col.weight,col.weight,256-col.weight,256-col.weight,256-col.weight,256-col.weight);
+                    auto mix=_mm_mullo_epi16(row,weights);
+                    auto rgba=_mm_srli_epi16(_mm_add_epi16(mix,_mm_srli_si128(mix,8)),8);
+                    dst[x]=_mm_cvtsi128_si32(_mm_packus_epi16(rgba,z));
+                }
+            }
+            mark(6);
         }
         return 1;
     }
@@ -123,6 +176,7 @@ API HRESULT OpenVideo(HWND window,DWORD pid,int cursor,int limit,Video** result,
 }
 API int ReadVideo(Video* v,unsigned char* pixels) noexcept{try{return v->read(pixels);}catch(...){return to_hresult();}}
 API void CloseVideo(Video* v) noexcept{delete v;}
+API void Stats(Video* v,ULONGLONG* target) noexcept{memcpy(target,v->times,sizeof v->times);}
 
 struct Activation : implements<Activation,IActivateAudioInterfaceCompletionHandler,non_agile,::IAgileObject> {
     handle ready{CreateEvent(nullptr,TRUE,FALSE,nullptr)};

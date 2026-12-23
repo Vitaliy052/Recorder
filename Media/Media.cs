@@ -70,13 +70,15 @@ public static class VideoTools
         string temp=path+".working.mp4";
         var args=new List<string>{"-nostdin","-n","-i",path};
         if(skip>0)args.AddRange(["-ss",skip.ToString()]);
-        args.AddRange(["-t",count.ToString(),"-map","0:v:0","-map","0:a?","-c","copy","-avoid_negative_ts","make_zero","-movflags","+faststart",temp]);
+        args.AddRange(["-t",count.ToString(),"-map","0:v:0","-map","0:a?","-c","copy","-shortest","-avoid_negative_ts","make_zero","-movflags","+faststart",temp]);
         try{
             await Run("ffmpeg",args.ToArray());
-            double duration=await Duration(temp);
+            double duration=double.Parse(await Run("ffprobe","-select_streams","v:0","-show_entries","stream=duration","-of","csv=p=0",temp),CultureInfo.InvariantCulture);
             if(!double.IsFinite(duration)||duration<=0 || duration<count-1.1)throw new IOException("Неполная длительность MP4");
-            foreach(double pos in new[]{0,Math.Max(0,duration-.35)})
-                await Run("ffmpeg","-xerror","-ss",pos.ToString("F3",CultureInfo.InvariantCulture),"-i",temp,"-map","0:v:0","-frames:v","1","-f","null","-");
+            foreach(double pos in new[]{0,Math.Max(0,duration-.35)}){
+                var check=await Run("ffmpeg","-xerror","-ss",pos.ToString("F3",CultureInfo.InvariantCulture),"-i",temp,"-map","0:v:0","-frames:v","1","-f","framecrc","pipe:1");
+                if(!check.Split('\n').Any(s=>s.StartsWith("0,")))throw new IOException("Видеокадр не найден. Исходная запись оставлена на диске.");
+            }
             foreach(char c in Path.GetInvalidFileNameChars())name=name.Replace(c,'_');
             string output=Path.Combine(dir,name+".mp4");
             for(int i=2;File.Exists(output);i++)output=Path.Combine(dir,$"{name} ({i}).mp4");
@@ -94,6 +96,13 @@ public sealed class Film(int before)
     readonly object gate=new();
     long total;
     FileStream? file;
+    sealed class Tail(FileStream output, DateTimeOffset end){
+        public readonly FileStream Output=output;
+        public readonly DateTimeOffset End=end;
+        public readonly TaskCompletionSource Done=new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public int Added;
+    }
+    readonly List<Tail> pending=[];
     int count;
     DateTimeOffset first;
     public byte[] Header {get;set;}=[];
@@ -105,7 +114,7 @@ public sealed class Film(int before)
             Directory.CreateDirectory(root);
             file=new FileStream(Path.Combine(root,"Vataga-"+Guid.NewGuid().ToString("N")+".partial"),FileMode.CreateNew,FileAccess.Write,FileShare.Read);
             count=0;
-            foreach(var part in ring)if(part.time.AddSeconds(1)>start.AddSeconds(-before))Write(part.time,part.bytes);
+            foreach(var part in ring)if(part.time.AddSeconds(1)>start)Write(part.time,part.bytes);
         }
     }
     public void Push(DateTimeOffset time,byte[] data){
@@ -113,6 +122,13 @@ public sealed class Film(int before)
             ring.Enqueue((time,data));total+=data.Length;
             while(ring.Count>before+6 || total>512L*1024*1024)total-=ring.Dequeue().bytes.Length;
             Through=time.AddSeconds(1);
+            foreach(var tail in pending.ToArray()){
+                try{
+                    if(tail.Output.Length==0)tail.Output.Write(Header);
+                    tail.Output.Write(data);tail.Added++;
+                    if(Through>=tail.End){pending.Remove(tail);tail.Done.TrySetResult();}
+                }catch(Exception e){pending.Remove(tail);tail.Done.TrySetException(e);}
+            }
             if(file!=null)Write(time,data);
         }
     }
@@ -122,14 +138,28 @@ public sealed class Film(int before)
             throw new IOException("На диске осталось менее 128 МБ");
         file!.Write(data);file.Flush();count++;
     }
+    bool ended;
+    public void Complete(){
+        lock(gate){ended=true;foreach(var tail in pending)tail.Done.TrySetResult();pending.Clear();}
+    }
     public Task<string> Finish(DateTimeOffset start,DateTimeOffset end,string name){
         lock(gate){
             var current=file ?? throw new InvalidOperationException("Нет записи");
-            file=null;current.Dispose();
-            if(count==0){File.Delete(current.Name);throw new IOException("Не получено ни одного кадра");}
-            int skip=Math.Clamp((int)Math.Floor((start-first).TotalSeconds),0,count-1);
-            int length=Math.Clamp((int)Math.Ceiling((end-first).TotalSeconds)-skip,1,count-skip);
-            return Task.Run(()=>VideoTools.Remux(current.Name,name,skip,length));
+            file=null;
+            var tail=new Tail(current,end);
+            int written=count;
+            var origin=count>0?first:start;
+            if(!ended && (Through<end||written==0))pending.Add(tail);
+            else tail.Done.TrySetResult();
+            return Task.Run(async ()=>{
+                try{await tail.Done.Task.WaitAsync(TimeSpan.FromSeconds(15));}
+                finally{lock(gate){pending.Remove(tail);current.Dispose();}}
+                int all=written+tail.Added;
+                if(all==0){if(new FileInfo(current.Name).Length==0)File.Delete(current.Name);throw new IOException("Не получено ни одного кадра");}
+                int skip=Math.Clamp((int)Math.Floor((start-origin).TotalSeconds),0,all-1);
+                int length=Math.Clamp((int)Math.Ceiling((end-origin).TotalSeconds)-skip,1,all-skip);
+                return await VideoTools.Remux(current.Name,name,skip,length);
+            });
         }
     }
 }

@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <AssemblyName>VatagaRecorder</AssemblyName>
+    <RootNamespace>Recorder</RootNamespace>
+    <Version>0.1.0</Version>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Core/Core.csproj"/>
+    <ProjectReference Include="../Media/Media.csproj"/>
+    <Content Include="../.tools/VatagaNative.dll" Link="VatagaNative.dll" CopyToOutputDirectory="PreserveNewest"/>
+  </ItemGroup>
+</Project>
