@@ -22,6 +22,8 @@ public sealed class RecordingRun
     public string? Warning {get;private set;}
     public bool Confirmed=>logs is {Available:true,Uncertain:false} && schemaSeen && !State.Uncertain;
     public Target Target {get;}
+    public bool RequiresRestart(Settings other)=>Options.Video!=other.Video||Options.Before!=other.Before||
+        Options.After!=other.After||Options.Folder!=other.Folder||Options.Automatic!=other.Automatic;
     public RecordingRun(Target target,Settings cfg,Action<Task<string>,string> completed,Action<byte[],int,int> preview,string? testDirectory=null){
         Target=target;
         Options=cfg;

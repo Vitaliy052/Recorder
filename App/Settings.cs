@@ -12,6 +12,7 @@ public sealed record Settings
     public string StartKey {get;init;}="";
     public string StopKey {get;init;}="";
     public Profile Video {get;init;}=new(30,18,Sound:true);
+    [System.Text.Json.Serialization.JsonIgnore]
     public bool Automatic {get;init;}
     static string FileName=>Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"VatagaRecorder","settings.json");
     public static Settings Load(){

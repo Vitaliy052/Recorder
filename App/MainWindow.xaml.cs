@@ -31,7 +31,7 @@ public partial class MainWindow:Window
     async void Initialize(object sender,RoutedEventArgs args){
         if(testMode){await SelfTest();return;}
         try{
-            try{config=Settings.Load();}catch(Exception e){Warn("Настройки не прочитаны. "+e.Message);}
+            try{config=Settings.Load() with {Automatic=false};}catch(Exception e){Warn("Настройки не прочитаны. "+e.Message);}
             ConfigureTray();
             var hwnd=new WindowInteropHelper(this).Handle;
             keys=new(hwnd,Hotkey);
@@ -94,7 +94,10 @@ public partial class MainWindow:Window
     void Rescan(object sender,RoutedEventArgs e){Scan();Refresh();}
     void SourceChanged(object sender,SelectionChangedEventArgs e){
         Preview.Source=null;
-        if(ready&&config.Automatic&&Target!=null&&run==null&&!busy&&!testing)Start(false);
+        if(ready&&config.Automatic&&run==null&&!busy&&!testing){
+            config=config with{Automatic=false};
+            Warn("Проверьте выбранное окно и включите автозапись.");
+        }
         Refresh();
     }
     void CheckFolder(string folder){
@@ -143,6 +146,7 @@ public partial class MainWindow:Window
     async void ToggleAuto(object sender,RoutedEventArgs e){
         if(Auto.IsChecked!=true){await Pause();return;}
         if(run!=null){Auto.IsChecked=false;Warn("Сначала завершите ручную запись.");return;}
+        if(Target==null){Auto.IsChecked=false;Warn("Сначала выберите рабочее окно Vataga.");return;}
         config=config with{Automatic=true};Persist();
         if(Target!=null)Start(false);
         Refresh();
@@ -182,7 +186,7 @@ public partial class MainWindow:Window
                 if(run.Since is {} since){
                     if(!reminded && (run.Now-since).TotalMinutes>=30){reminded=true;Balloon("Запись длится более 30 минут","Проверьте открытые позиции.");}
                 }else reminded=false;
-                if(!run.State.Recording&&run.Options!=config){
+                if(!run.State.Recording&&run.RequiresRestart(config)){
                     await End();if(config.Automatic)Start(false);
                 }
             }
@@ -205,6 +209,7 @@ public partial class MainWindow:Window
     void Configure(object sender,RoutedEventArgs e){
         if(modal||busy||testing)return;
         modal=true;
+        keys?.Dispose();
         try{
             Preferences? dialog=null;
             dialog=new Preferences(config,Preview.Source,async (p,f)=>{
@@ -214,11 +219,11 @@ public partial class MainWindow:Window
             }){Owner=this};
             if(dialog.ShowDialog()==true){
                 CheckFolder(dialog.Result.Folder);
-                config=dialog.Result with{Automatic=config.Automatic};Persist();Apply();
+                config=dialog.Result with{Automatic=config.Automatic};Persist();
                 if(run?.State.Recording==true)Warn("Новые параметры записи применятся после текущего ролика.");
             }
         }catch(Exception ex){Warn(ex.Message);}
-        finally{modal=false;RefreshFiles();Refresh();}
+        finally{modal=false;Apply();RefreshFiles();Refresh();}
     }
     string testInfo="";
     async void PreviewOnce(object sender,RoutedEventArgs args){

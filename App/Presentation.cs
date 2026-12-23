@@ -24,7 +24,7 @@ public partial class MainWindow
         Elapsed.Text=run?.Since is {} since?(run.Now-since).ToString(@"hh\:mm\:ss"):"";
         tray.Text=$"Vataga Recorder • {status} {Elapsed.Text}".Trim();
         Auto.IsChecked=config.Automatic;
-        Auto.IsEnabled=ready&&!testing&&!busy&&!(run!=null&&!cfg.Automatic);
+        Auto.IsEnabled=ready&&selected&&!testing&&!busy&&!(run!=null&&!cfg.Automatic);
         WindowsList.IsEnabled=run==null&&!busy&&!testing;
         Gear.IsEnabled=!testing&&ready&&!busy;
         MainAction.IsEnabled=ready&&!testing&&!busy&&(selected||run!=null);

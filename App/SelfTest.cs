@@ -24,8 +24,14 @@ public partial class MainWindow
             prefs.Show();Shot(prefs,"prefs");prefs.Close();
             var pid=Environment.ProcessId;
             var target=new Target(new WindowInteropHelper(this).Handle,pid,Process.GetCurrentProcess().StartTime,"Проверка");
-            using var k=new Keys(target.Handle,_=>{});
+            int command=0;
+            using var k=new Keys(target.Handle,id=>command=id);
             Log("RegisterHotKey: "+k.Register(config));
+            bool handled=false;
+            k.Hook(target.Handle,0x312,1,0,ref handled);
+            if(!handled||command!=1)throw new Exception("Hotkey routing failed");
+            k.Dispose();
+            Log("Register after edit: "+k.Register(config));
             string file=Path.Combine(dir,$"log-{DateTime.Now:yyyyMMdd}.clef");
             File.WriteAllText(file,"");
             void Trade(string symbol,int quantity){
@@ -38,6 +44,8 @@ public partial class MainWindow
             List<Task<string>> results=[];
             WindowsList.Items.Add(target);WindowsList.SelectedIndex=0;
             run=new RecordingRun(target,config,(task,_)=>results.Add(task),(_,_,_)=>{},dir);
+            if(run.RequiresRestart(config with{Hotkey="Ctrl+F3",Prompt=false})||
+               !run.RequiresRestart(config with{Before=4}))throw new Exception("Unexpected buffer restart");
             for(int i=0;i<95;i++){
                 if(run.Pump.IsCompleted){await run.Pump;throw new Exception("Stream ended early");}
                 if(i==23)Trade("BTCUSDT",1);
